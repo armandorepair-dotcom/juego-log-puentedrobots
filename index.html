@@ -1,0 +1,1384 @@
+<!DOCTYPE html>
+<html lang="es-MX">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>El Puente de los Robots 🤖🌉</title>
+  
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  
+  <!-- Google Fonts: Fredoka & Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&family=Inter:wght@400;600;800&display=swap" rel="stylesheet">
+  
+  <!-- Canvas Confetti -->
+  <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+
+  <!-- PWA Dynamic Manifest & Theme -->
+  <meta name="theme-color" content="#4f46e5">
+  <meta name="description" content="Juego educativo PWA para niños sobre pensamiento lógico y programación con el robot Boti.">
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='20' fill='%234f46e5'/><circle cx='50' cy='50' r='30' fill='%2338bdf8'/><circle cx='38' cy='45' r='6' fill='%23ffffff'/><circle cx='62' cy='45' r='6' fill='%23ffffff'/><circle cx='38' cy='45' r='3' fill='%2309090b'/><circle cx='62' cy='45' r='3' fill='%2309090b'/><path d='M40 65 Q50 75 60 65' stroke='%23ffffff' stroke-width='4' stroke-linecap='round' fill='none'/></svg>">
+
+  <style>
+    body {
+      font-family: 'Fredoka', 'Inter', sans-serif;
+      user-select: none;
+      -webkit-user-select: none;
+      touch-action: manipulation;
+    }
+    
+    /* Animaciones personalizadas */
+    @keyframes float {
+      0%, 100% { transform: translateY(0px); }
+      50% { transform: translateY(-8px); }
+    }
+    @keyframes pulse-glow {
+      0%, 100% { filter: drop-shadow(0 0 8px rgba(56, 189, 248, 0.6)); }
+      50% { filter: drop-shadow(0 0 20px rgba(56, 189, 248, 0.9)); }
+    }
+    @keyframes gear-spin {
+      from { transform: rotate(0deg); }
+      to { transform: rotate(360deg); }
+    }
+
+    .animate-float { animation: float 3s ease-in-out infinite; }
+    .animate-pulse-glow { animation: pulse-glow 2s ease-in-out infinite; }
+    .animate-spin-slow { animation: gear-spin 12s linear infinite; }
+
+    /* Custom Scrollbars */
+    ::-webkit-scrollbar {
+      width: 8px;
+      height: 8px;
+    }
+    ::-webkit-scrollbar-track {
+      background: rgba(15, 23, 42, 0.6);
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: rgba(99, 102, 241, 0.5);
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: rgba(129, 140, 248, 0.8);
+    }
+    
+    .btn-3d {
+      transition: all 0.1s ease;
+      box-shadow: 0 6px 0 var(--tw-shadow-color);
+    }
+    .btn-3d:active {
+      transform: translateY(4px);
+      box-shadow: 0 2px 0 var(--tw-shadow-color);
+    }
+
+    /* Target highlight keyframes */
+    @keyframes highlight-step {
+      0% { transform: scale(1); box-shadow: 0 0 0px rgba(234, 179, 8, 0.8); }
+      50% { transform: scale(1.08); box-shadow: 0 0 18px rgba(234, 179, 8, 1); }
+      100% { transform: scale(1); box-shadow: 0 0 0px rgba(234, 179, 8, 0.8); }
+    }
+    .step-active {
+      animation: highlight-step 0.6s infinite;
+      border-color: #eab308 !important;
+      background-color: rgba(234, 179, 8, 0.2) !important;
+    }
+  </style>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen flex flex-col overflow-x-hidden select-none">
+
+  <!-- Header principal & Selector de Niveles -->
+  <header class="bg-slate-900/90 backdrop-blur border-b border-indigo-900/50 px-4 py-3 sticky top-0 z-30 shadow-lg">
+    <div class="max-w-7xl mx-auto flex flex-col md:flex-row items-center justify-between gap-3">
+      
+      <!-- Logo y Título -->
+      <div class="flex items-center gap-3">
+        <div class="w-11 h-11 bg-gradient-to-tr from-indigo-600 to-sky-400 rounded-2xl flex items-center justify-center shadow-lg shadow-indigo-500/30 animate-pulse-glow">
+          <span class="text-2xl">🤖</span>
+        </div>
+        <div>
+          <h1 class="text-xl md:text-2xl font-extrabold tracking-wide bg-clip-text text-transparent bg-gradient-to-r from-sky-400 via-indigo-300 to-amber-300">
+            El Puente de los Robots
+          </h1>
+          <p class="text-xs text-indigo-300 font-medium">Pensamiento Lógico & Programación</p>
+        </div>
+      </div>
+
+      <!-- Barra de Selección de Niveles -->
+      <div class="flex items-center gap-1.5 overflow-x-auto py-1 px-2 bg-slate-950/70 rounded-2xl border border-slate-800 max-w-full">
+        <template id="level-btn-template">
+          <button class="level-select-btn px-3 py-1.5 rounded-xl text-xs font-bold transition flex items-center gap-1.5 whitespace-nowrap btn-3d" data-level="">
+            <span class="lvl-num">1</span>
+            <span class="lvl-stars text-amber-400 text-xs"></span>
+          </button>
+        </template>
+        <div id="levels-container" class="flex gap-1.5"></div>
+      </div>
+
+      <!-- Ajustes de Sonido y PWA -->
+      <div class="flex items-center gap-2">
+        <button id="btn-voice-toggle" class="p-2.5 bg-slate-800 hover:bg-slate-700 text-amber-400 rounded-xl transition border border-slate-700 flex items-center justify-center shadow" title="Voz Narradora">
+          <span id="voice-icon" class="text-lg">🗣️</span>
+        </button>
+        <button id="btn-audio-toggle" class="p-2.5 bg-slate-800 hover:bg-slate-700 text-sky-400 rounded-xl transition border border-slate-700 flex items-center justify-center shadow" title="Efectos de Sonido">
+          <span id="audio-icon" class="text-lg">🔊</span>
+        </button>
+        <button id="btn-pwa-install" class="hidden px-3 py-2 bg-gradient-to-r from-emerald-500 to-teal-600 text-white font-bold text-xs rounded-xl shadow-md hover:brightness-110 transition flex items-center gap-1.5 border border-emerald-400/30">
+          <span>📲</span> <span class="hidden sm:inline">Instalar App</span>
+        </button>
+      </div>
+
+    </div>
+  </header>
+
+  <!-- Área Principal de Juego -->
+  <main class="flex-1 max-w-7xl w-full mx-auto p-3 md:p-5 grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+    
+    <!-- COLUMNA IZQUIERDA: Tablero del Puente (Canvas / SVG Renderer) -->
+    <section class="lg:col-span-7 flex flex-col gap-3">
+      
+      <!-- Tarjeta del Escenario -->
+      <div class="relative bg-slate-900/80 rounded-3xl border border-indigo-900/60 p-3 md:p-4 shadow-2xl overflow-hidden backdrop-blur flex flex-col items-center">
+        
+        <!-- Estado / Info de Nivel actual -->
+        <div class="w-full flex items-center justify-between mb-3 px-2">
+          <div class="flex items-center gap-2">
+            <span id="level-badge" class="px-3 py-1 bg-indigo-600/30 text-indigo-300 border border-indigo-500/40 font-bold rounded-full text-xs sm:text-sm">
+              Nivel 1
+            </span>
+            <h2 id="level-title" class="font-bold text-sm sm:text-base text-slate-200">
+              3 movimientos
+            </h2>
+          </div>
+          <button id="btn-speak-instructions" class="px-3 py-1.5 bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 border border-amber-500/40 rounded-xl text-xs font-bold transition flex items-center gap-1.5">
+            <span>🔊</span> Escuchar Guía
+          </button>
+        </div>
+
+        <!-- Canvas interactivo con el Robot Boti y el Puente -->
+        <div class="relative w-full aspect-square sm:aspect-[4/3] max-h-[460px] bg-slate-950 rounded-2xl overflow-hidden border border-slate-800 shadow-inner flex items-center justify-center">
+          <canvas id="game-canvas" class="w-full h-full block cursor-pointer"></canvas>
+          
+          <!-- Banner Overlay para Mensajes de Victoria / Reintentar -->
+          <div id="overlay-message" class="absolute inset-0 bg-slate-950/85 backdrop-blur-md flex flex-col items-center justify-center p-6 text-center opacity-0 pointer-events-none transition-opacity duration-300 z-20">
+            <div id="overlay-icon" class="text-6xl mb-3 animate-float">🎉</div>
+            <h3 id="overlay-title" class="text-2xl sm:text-3xl font-extrabold text-amber-400 mb-2">¡Lo Lograste!</h3>
+            <p id="overlay-desc" class="text-sm sm:text-base text-slate-300 max-w-md mb-5 font-medium">
+              ¡Eres un programador fantástico! Boti cruzó el puente con éxito.
+            </p>
+            <div class="flex gap-3">
+              <button id="btn-overlay-retry" class="px-5 py-2.5 bg-slate-700 hover:bg-slate-600 text-white font-bold rounded-xl transition btn-3d shadow-slate-900 border border-slate-600">
+                🔄 Reintentar
+              </button>
+              <button id="btn-overlay-next" class="px-6 py-2.5 bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 text-slate-950 font-extrabold rounded-xl transition btn-3d shadow-emerald-950 border border-emerald-400">
+                ¡Siguiente Nivel! ➡️
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Mini leyenda de elementos -->
+        <div class="w-full mt-3 pt-2 border-t border-slate-800/80 flex flex-wrap items-center justify-around text-xs text-slate-400 gap-2">
+          <span class="flex items-center gap-1.5"><span class="w-3 h-3 rounded-full bg-sky-400 inline-block"></span> Boti (Robot)</span>
+          <span class="flex items-center gap-1.5"><span class="w-3 h-3 rounded-full bg-amber-400 inline-block"></span> 🔑 Llave</span>
+          <span class="flex items-center gap-1.5"><span class="w-3 h-3 rounded-full bg-rose-500 inline-block"></span> 🚪 Puerta</span>
+          <span class="flex items-center gap-1.5"><span class="w-3 h-3 rounded-full bg-emerald-400 inline-block"></span> 🏁 Meta</span>
+          <span class="flex items-center gap-1.5"><span class="w-3 h-3 rounded-full bg-indigo-500 inline-block"></span> ⬆️ Salto (2 casillas)</span>
+        </div>
+
+      </div>
+    </section>
+
+    <!-- COLUMNA DERECHA: Panel de Control & Programación Visual -->
+    <section class="lg:col-span-5 flex flex-col gap-4">
+
+      <!-- Paleta de Bloques de Instrucción -->
+      <div class="bg-slate-900/80 rounded-3xl border border-indigo-900/60 p-4 shadow-xl backdrop-blur">
+        <div class="flex items-center justify-between mb-3">
+          <h3 class="font-extrabold text-sm text-indigo-300 uppercase tracking-wider flex items-center gap-2">
+            <span>🧩</span> Bloques de Comando
+          </h3>
+          <span class="text-xs text-slate-400 font-medium">Haz clic para agregar</span>
+        </div>
+
+        <div class="grid grid-cols-3 gap-2.5">
+          <!-- Bloque Avanzar -->
+          <button id="btn-add-move" class="p-3 bg-gradient-to-b from-sky-500 to-blue-600 hover:from-sky-400 hover:to-blue-500 text-white rounded-2xl flex flex-col items-center gap-1 transition btn-3d shadow-blue-950 border border-sky-300/40">
+            <span class="text-2xl sm:text-3xl">➡️</span>
+            <span class="font-extrabold text-xs sm:text-sm">Avanzar</span>
+            <span class="text-[10px] text-sky-100 opacity-80">1 paso</span>
+          </button>
+
+          <!-- Bloque Saltar -->
+          <button id="btn-add-jump" class="p-3 bg-gradient-to-b from-emerald-500 to-teal-600 hover:from-emerald-400 hover:to-teal-500 text-white rounded-2xl flex flex-col items-center gap-1 transition btn-3d shadow-emerald-950 border border-emerald-300/40">
+            <span class="text-2xl sm:text-3xl">⬆️</span>
+            <span class="font-extrabold text-xs sm:text-sm">Saltar</span>
+            <span class="text-[10px] text-emerald-100 opacity-80">2 pasos</span>
+          </button>
+
+          <!-- Bloque Girar -->
+          <button id="btn-add-turn" class="p-3 bg-gradient-to-b from-amber-500 to-orange-600 hover:from-amber-400 hover:to-orange-500 text-white rounded-2xl flex flex-col items-center gap-1 transition btn-3d shadow-orange-950 border border-amber-300/40">
+            <span class="text-2xl sm:text-3xl">↩️</span>
+            <span class="font-extrabold text-xs sm:text-sm">Girar</span>
+            <span class="text-[10px] text-amber-100 opacity-80">Derecha 90°</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Panel de Secuencia: "Tu Programa" -->
+      <div class="bg-slate-900/80 rounded-3xl border border-indigo-900/60 p-4 shadow-xl backdrop-blur flex flex-col flex-1">
+        
+        <div class="flex items-center justify-between mb-3">
+          <div class="flex items-center gap-2">
+            <h3 class="font-extrabold text-sm text-indigo-300 uppercase tracking-wider flex items-center gap-2">
+              <span>📜</span> Tu Programa
+            </h3>
+            <span id="move-counter" class="text-xs font-bold px-2.5 py-0.5 rounded-full bg-slate-800 text-amber-400 border border-slate-700">
+              0 / 3 bloques
+            </span>
+          </div>
+          
+          <div class="flex gap-1.5">
+            <button id="btn-remove-last" class="px-2.5 py-1 bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-bold rounded-xl border border-slate-700 transition" title="Quitar el último bloque">
+              ↩️ Deshacer
+            </button>
+            <button id="btn-clear-all" class="px-2.5 py-1 bg-rose-950/60 hover:bg-rose-900/80 text-rose-300 text-xs font-bold rounded-xl border border-rose-800/60 transition" title="Borrar todo">
+              🗑️ Limpiar
+            </button>
+          </div>
+        </div>
+
+        <!-- Lista de Bloques en la secuencia -->
+        <div id="program-sequence" class="min-h-[140px] max-h-[220px] overflow-y-auto bg-slate-950/80 border border-slate-800 rounded-2xl p-3 flex flex-col gap-2 shadow-inner">
+          <div id="empty-program-msg" class="h-full flex flex-col items-center justify-center text-slate-500 py-6 text-center">
+            <span class="text-3xl mb-1 opacity-50">🤖</span>
+            <p class="text-xs font-medium">Toca los botones de arriba para programar a Boti.</p>
+          </div>
+        </div>
+
+        <!-- Botones de Acción / Ejecución del Código -->
+        <div class="mt-4 pt-3 border-t border-slate-800 flex items-center gap-3">
+          <button id="btn-run" class="flex-1 py-3.5 bg-gradient-to-r from-emerald-500 via-teal-500 to-emerald-400 hover:brightness-110 text-slate-950 font-black text-lg rounded-2xl shadow-lg transition btn-3d shadow-emerald-950 border border-emerald-300 flex items-center justify-center gap-2">
+            <span class="text-2xl">▶️</span> ¡Iniciar!
+          </button>
+          
+          <button id="btn-reset" class="px-4 py-3.5 bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold text-sm rounded-2xl shadow transition btn-3d shadow-slate-950 border border-slate-700 flex items-center justify-center gap-1.5" title="Regresar al robot a la posición inicial">
+            <span class="text-xl">⏹️</span> Reiniciar
+          </button>
+        </div>
+
+      </div>
+
+    </section>
+
+  </main>
+
+  <!-- Modal Informativo / PWA Guía de Instalación -->
+  <div id="modal-pwa-info" class="fixed inset-0 bg-slate-950/80 backdrop-blur-sm z-50 flex items-center justify-center p-4 hidden">
+    <div class="bg-slate-900 border border-indigo-700 rounded-3xl max-w-md w-full p-6 shadow-2xl text-center relative">
+      <button id="btn-close-modal" class="absolute top-4 right-4 text-slate-400 hover:text-white text-xl">✕</button>
+      <div class="text-5xl mb-3">📱</div>
+      <h3 class="text-xl font-extrabold text-sky-400 mb-2">Instala "El Puente de los Robots"</h3>
+      <p class="text-sm text-slate-300 mb-4">
+        ¡Puedes jugar sin conexión a internet directamente desde tu pantalla de inicio!
+      </p>
+      <div class="bg-slate-950 p-4 rounded-2xl text-left text-xs text-slate-300 mb-5 space-y-2 border border-slate-800">
+        <p class="font-bold text-amber-300">En iPhone / iPad (Safari):</p>
+        <p>1. Toca el botón <strong>Compartir</strong> 📤.</p>
+        <p>2. Selecciona <strong>"Agregar a inicio"</strong> ➕.</p>
+        <p class="font-bold text-sky-300 pt-2">En Android / Chrome:</p>
+        <p>1. Toca los 3 puntos <strong>⋮</strong> del navegador.</p>
+        <p>2. Toca <strong>"Instalar aplicación"</strong>.</p>
+      </div>
+      <button id="btn-confirm-install" class="w-full py-3 bg-indigo-600 hover:bg-indigo-500 text-white font-bold rounded-xl btn-3d shadow-indigo-950">
+        ¡Entendido!
+      </button>
+    </div>
+  </div>
+
+  <!-- SCRIPT DE PWA & LOGICA DEL JUEGO -->
+  <script>
+    /* ==========================================================================
+       1. REGISTRO PWA (Manifest Dinámico y Service Worker Inline Blob)
+       ========================================================================== */
+    (function registerPWA() {
+      // Manifest dinámico en Blob
+      const manifestData = {
+        name: "El Puente de los Robots",
+        short_name: "Puente Robots",
+        description: "Juego educativo de programación lógica para niños.",
+        start_url: "./",
+        display: "standalone",
+        background_color: "#020617",
+        theme_color: "#4f46e5",
+        icons: [
+          {
+            src: "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='20' fill='%234f46e5'/><circle cx='50' cy='50' r='30' fill='%2338bdf8'/><circle cx='38' cy='45' r='6' fill='%23ffffff'/><circle cx='62' cy='45' r='6' fill='%23ffffff'/><path d='M40 65 Q50 75 60 65' stroke='%23ffffff' stroke-width='4' stroke-linecap='round' fill='none'/></svg>",
+            sizes: "192x192 512x512",
+            type: "image/svg+xml",
+            purpose: "any maskable"
+          }
+        ]
+      };
+      const stringManifest = JSON.stringify(manifestData);
+      const manifestBlob = new Blob([stringManifest], { type: 'application/manifest+json' });
+      const manifestURL = URL.createObjectURL(manifestBlob);
+      const link = document.createElement('link');
+      link.rel = 'manifest';
+      link.href = manifestURL;
+      document.head.appendChild(link);
+
+      // Service Worker en Blob para caché offline básico
+      if ('serviceWorker' in navigator) {
+        const swCode = `
+          const CACHE_NAME = 'puente-robots-v1';
+          self.addEventListener('install', (e) => {
+            self.skipWaiting();
+          });
+          self.addEventListener('activate', (e) => {
+            e.waitUntil(clients.claim());
+          });
+          self.addEventListener('fetch', (e) => {
+            e.respondWith(
+              caches.match(e.request).then((res) => res || fetch(e.request).catch(() => new Response('Offline')))
+            );
+          });
+        `;
+        const swBlob = new Blob([swCode], { type: 'text/javascript' });
+        const swURL = URL.createObjectURL(swBlob);
+        navigator.serviceWorker.register(swURL).catch(() => {});
+      }
+    })();
+
+    // Prompt de Instalación PWA
+    let deferredPrompt = null;
+    const btnPwaInstall = document.getElementById('btn-pwa-install');
+    const modalPwaInfo = document.getElementById('modal-pwa-info');
+    
+    window.addEventListener('beforeinstallprompt', (e) => {
+      e.preventDefault();
+      deferredPrompt = e;
+      btnPwaInstall.classList.remove('hidden');
+    });
+
+    btnPwaInstall.addEventListener('click', () => {
+      if (deferredPrompt) {
+        deferredPrompt.prompt();
+        deferredPrompt.userChoice.then(() => {
+          deferredPrompt = null;
+          btnPwaInstall.classList.add('hidden');
+        });
+      } else {
+        modalPwaInfo.classList.remove('hidden');
+      }
+    });
+
+    document.getElementById('btn-close-modal').addEventListener('click', () => {
+      modalPwaInfo.classList.add('hidden');
+    });
+    document.getElementById('btn-confirm-install').addEventListener('click', () => {
+      modalPwaInfo.classList.add('hidden');
+    });
+
+    /* ==========================================================================
+       2. WEB AUDIO API - EFECTOS DE SONIDO SINTETIZADOS (SIN ARCHIVOS EXTERNOS)
+       ========================================================================== */
+    class SoundEngine {
+      constructor() {
+        this.ctx = null;
+        this.enabled = true;
+      }
+
+      init() {
+        if (!this.ctx) {
+          const AudioContext = window.AudioContext || window.webkitAudioContext;
+          if (AudioContext) {
+            this.ctx = new AudioContext();
+          }
+        }
+        if (this.ctx && this.ctx.state === 'suspended') {
+          this.ctx.resume();
+        }
+      }
+
+      playTap() {
+        if (!this.enabled) return;
+        this.init();
+        if (!this.ctx) return;
+
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(523.25, this.ctx.currentTime); // C5
+        osc.frequency.exponentialRampToValueAtTime(783.99, this.ctx.currentTime + 0.08); // G5
+
+        gain.gain.setValueAtTime(0.3, this.ctx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.01, this.ctx.currentTime + 0.08);
+
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start();
+        osc.stop(this.ctx.currentTime + 0.09);
+      }
+
+      playStep() {
+        if (!this.enabled) return;
+        this.init();
+        if (!this.ctx) return;
+
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(180, this.ctx.currentTime);
+        osc.frequency.exponentialRampToValueAtTime(320, this.ctx.currentTime + 0.12);
+
+        gain.gain.setValueAtTime(0.2, this.ctx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.01, this.ctx.currentTime + 0.12);
+
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start();
+        osc.stop(this.ctx.currentTime + 0.13);
+      }
+
+      playJump() {
+        if (!this.enabled) return;
+        this.init();
+        if (!this.ctx) return;
+
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(220, this.ctx.currentTime);
+        osc.frequency.exponentialRampToValueAtTime(660, this.ctx.currentTime + 0.25);
+
+        gain.gain.setValueAtTime(0.25, this.ctx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.01, this.ctx.currentTime + 0.25);
+
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start();
+        osc.stop(this.ctx.currentTime + 0.26);
+      }
+
+      playTurn() {
+        if (!this.enabled) return;
+        this.init();
+        if (!this.ctx) return;
+
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(440, this.ctx.currentTime);
+        osc.frequency.linearRampToValueAtTime(330, this.ctx.currentTime + 0.15);
+
+        gain.gain.setValueAtTime(0.2, this.ctx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.01, this.ctx.currentTime + 0.15);
+
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start();
+        osc.stop(this.ctx.currentTime + 0.16);
+      }
+
+      playKey() {
+        if (!this.enabled) return;
+        this.init();
+        if (!this.ctx) return;
+
+        const notes = [523.25, 659.25, 783.99, 1046.50]; // C5, E5, G5, C6
+        notes.forEach((freq, idx) => {
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(freq, this.ctx.currentTime + idx * 0.06);
+
+          gain.gain.setValueAtTime(0.25, this.ctx.currentTime + idx * 0.06);
+          gain.gain.exponentialRampToValueAtTime(0.01, this.ctx.currentTime + idx * 0.06 + 0.2);
+
+          osc.connect(gain);
+          gain.connect(this.ctx.destination);
+          osc.start(this.ctx.currentTime + idx * 0.06);
+          osc.stop(this.ctx.currentTime + idx * 0.06 + 0.21);
+        });
+      }
+
+      playDoor() {
+        if (!this.enabled) return;
+        this.init();
+        if (!this.ctx) return;
+
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'square';
+        osc.frequency.setValueAtTime(150, this.ctx.currentTime);
+        osc.frequency.linearRampToValueAtTime(600, this.ctx.currentTime + 0.3);
+
+        gain.gain.setValueAtTime(0.2, this.ctx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.01, this.ctx.currentTime + 0.3);
+
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start();
+        osc.stop(this.ctx.currentTime + 0.31);
+      }
+
+      playVictory() {
+        if (!this.enabled) return;
+        this.init();
+        if (!this.ctx) return;
+
+        const notes = [
+          { f: 523.25, d: 0.12, t: 0 },
+          { f: 659.25, d: 0.12, t: 0.12 },
+          { f: 783.99, d: 0.12, t: 0.24 },
+          { f: 1046.50, d: 0.4, t: 0.36 }
+        ];
+
+        notes.forEach(n => {
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(n.f, this.ctx.currentTime + n.t);
+
+          gain.gain.setValueAtTime(0.3, this.ctx.currentTime + n.t);
+          gain.gain.exponentialRampToValueAtTime(0.01, this.ctx.currentTime + n.t + n.d);
+
+          osc.connect(gain);
+          gain.connect(this.ctx.destination);
+          osc.start(this.ctx.currentTime + n.t);
+          osc.stop(this.ctx.currentTime + n.t + n.d + 0.01);
+        });
+      }
+
+      playFail() {
+        if (!this.enabled) return;
+        this.init();
+        if (!this.ctx) return;
+
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(300, this.ctx.currentTime);
+        osc.frequency.exponentialRampToValueAtTime(90, this.ctx.currentTime + 0.4);
+
+        gain.gain.setValueAtTime(0.3, this.ctx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.01, this.ctx.currentTime + 0.4);
+
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start();
+        osc.stop(this.ctx.currentTime + 0.41);
+      }
+    }
+
+    const sounds = new SoundEngine();
+
+    /* ==========================================================================
+       3. NARRACIÓN CON SPEECH SYNTHESIS (ESPAÑOL DE MÉXICO - es-MX)
+       ========================================================================== */
+    class VoiceSpeaker {
+      constructor() {
+        this.enabled = true;
+        this.voice = null;
+        this.initVoice();
+        if (speechSynthesis.onvoiceschanged !== undefined) {
+          speechSynthesis.onvoiceschanged = () => this.initVoice();
+        }
+      }
+
+      initVoice() {
+        const voices = window.speechSynthesis.getVoices();
+        // Buscar voces prioritarias de México o Español amigable
+        this.voice = voices.find(v => v.lang === 'es-MX' || v.lang.startsWith('es-MX')) ||
+                     voices.find(v => v.lang.startsWith('es')) || null;
+      }
+
+      speak(text) {
+        if (!this.enabled || !('speechSynthesis' in window)) return;
+        
+        // Cancelar narraciones anteriores para evitar encimados
+        window.speechSynthesis.cancel();
+
+        const utterance = new SpeechSynthesisUtterance(text);
+        if (this.voice) {
+          utterance.voice = this.voice;
+        }
+        utterance.lang = 'es-MX';
+        utterance.rate = 0.95; // Velocidad amigable para niños
+        utterance.pitch = 1.1; // Tono alegre
+        window.speechSynthesis.speak(utterance);
+      }
+    }
+
+    const speaker = new VoiceSpeaker();
+
+    /* ==========================================================================
+       4. CONFIGURACIÓN DE LOS 6 NIVELES PROGRESIVOS Y SOLUBLES
+       ========================================================================== */
+    // Tipos de casilla:
+    // 0: Vacío / Hueco del puente
+    // 1: Puente sólido
+    // 'K': Llave dorada
+    // 'D': Puerta láser
+    // 'G': Meta / Portal final
+    const LEVELS = [
+      {
+        id: 1,
+        title: "Nivel 1: 3 movimientos",
+        desc: "Coloca 3 bloques de 'Avanzar' para que Boti cruce el puente recto.",
+        gridSize: { rows: 5, cols: 5 },
+        start: { r: 2, c: 0, dir: 1 }, // 1 = Derecha
+        targetMoves: 3,
+        grid: [
+          [0,0,0,0,0],
+          [0,0,0,0,0],
+          [1,1,1,1,0], // Ruta recta
+          [0,0,0,0,0],
+          [0,0,0,0,0]
+        ],
+        goal: { r: 2, c: 3 }
+      },
+      {
+        id: 2,
+        title: "Nivel 2: 5 movimientos",
+        desc: "Avanza, gira a la derecha y sigue hasta la meta para completar la L.",
+        gridSize: { rows: 5, cols: 5 },
+        start: { r: 4, c: 1, dir: 0 }, // 0 = Arriba
+        targetMoves: 5,
+        grid: [
+          [0,0,0,0,0],
+          [0,1,1,1,0],
+          [0,1,0,0,0],
+          [0,1,0,0,0],
+          [0,1,0,0,0]
+        ],
+        goal: { r: 1, c: 3 }
+      },
+      {
+        id: 3,
+        title: "Nivel 3: 7 movimientos",
+        desc: "Un camino en zig-zag de 7 pasos. ¡Planifica bien tus giros!",
+        gridSize: { rows: 6, cols: 5 },
+        start: { r: 4, c: 1, dir: 0 }, // 0 = Arriba
+        targetMoves: 7,
+        grid: [
+          [0,0,0,0,0],
+          [0,1,1,1,0],
+          [0,1,0,1,0],
+          [0,1,0,1,0],
+          [0,1,0,1,0],
+          [0,0,0,0,0]
+        ],
+        goal: { r: 4, c: 3 }
+      },
+      {
+        id: 4,
+        title: "Nivel 4: Obstáculos",
+        desc: "¡Hay huecos en el puente! Usa 'Saltar' para volar 2 casillas por encima.",
+        gridSize: { rows: 5, cols: 6 },
+        start: { r: 2, c: 0, dir: 1 }, // 1 = Derecha
+        targetMoves: 2,
+        grid: [
+          [0,0,0,0,0,0],
+          [0,0,0,0,0,0],
+          [1,0,1,0,1,0], // Huecos en c=1 y c=3
+          [0,0,0,0,0,0],
+          [0,0,0,0,0,0]
+        ],
+        goal: { r: 2, c: 4 }
+      },
+      {
+        id: 5,
+        title: "Nivel 5: Llaves y puertas",
+        desc: "Recoge primero la llave dorada 🔑 para abrir la puerta láser 🚪 y llegar a la meta.",
+        gridSize: { rows: 5, cols: 5 },
+        start: { r: 3, c: 1, dir: 0 }, // Arriba
+        targetMoves: 5,
+        grid: [
+          [0,0,0,0,0],
+          [0,1,1,1,0],
+          [0,1,0,1,0],
+          [0,1,0,1,0],
+          [0,0,0,0,0]
+        ],
+        key: { r: 1, c: 3 },
+        door: { r: 3, c: 3 },
+        goal: { r: 2, c: 3 }
+      },
+      {
+        id: 6,
+        title: "Nivel 6: Reto Maestro (7 mov.)",
+        desc: "7 movimientos exactos combinando saltos, giros, llave y puerta.",
+        gridSize: { rows: 6, cols: 6 },
+        start: { r: 4, c: 1, dir: 1 }, // Derecha
+        targetMoves: 7,
+        grid: [
+          [0,0,0,0,0,0],
+          [0,0,0,0,0,0],
+          [0,1,1,1,0,0],
+          [0,0,0,0,0,0],
+          [0,1,0,1,0,0], // Gap at (4,2)
+          [0,0,0,0,0,0]
+        ],
+        key: { r: 4, c: 3 },
+        door: { r: 2, c: 3 },
+        goal: { r: 2, c: 1 }
+      }
+    ];
+
+    /* ==========================================================================
+       5. ESTADO Y LÓGICA DEL JUEGO
+       ========================================================================== */
+    let currentLevelIndex = 0;
+    let program = []; // Secuencia de comandos ['MOVE', 'JUMP', 'TURN']
+    let isRunning = false;
+    let completedLevels = JSON.parse(localStorage.getItem('puente_robots_stars') || '{}');
+
+    // Estado dinámico del robot Boti en el tablero
+    let robotState = {
+      r: 0,
+      c: 0,
+      dir: 1, // 0: Up, 1: Right, 2: Down, 3: Left
+      hasKey: false,
+      doorOpen: false,
+      isFalling: false,
+      activeStepIndex: -1
+    };
+
+    // Referencias del DOM
+    const canvas = document.getElementById('game-canvas');
+    const ctx = canvas.getContext('2d');
+    const levelsContainer = document.getElementById('levels-container');
+    const levelBadge = document.getElementById('level-badge');
+    const levelTitle = document.getElementById('level-title');
+    const moveCounter = document.getElementById('move-counter');
+    const programSeqEl = document.getElementById('program-sequence');
+    const emptyProgramMsg = document.getElementById('empty-program-msg');
+    const overlayMsg = document.getElementById('overlay-message');
+    const overlayTitle = document.getElementById('overlay-title');
+    const overlayDesc = document.getElementById('overlay-desc');
+    const overlayIcon = document.getElementById('overlay-icon');
+
+    /* ==========================================================================
+       6. RENDERIZADOR 2.5D CON ANIMACIÓN A 60 FPS (CANVAS DE ALTA RES)
+       ========================================================================== */
+    let animationFrameId = null;
+    let particleList = [];
+
+    // Ajustar resolución del Canvas dinámicamente
+    function resizeCanvas() {
+      const rect = canvas.parentElement.getBoundingClientRect();
+      const dpr = window.devicePixelRatio || 1;
+      canvas.width = rect.width * dpr;
+      canvas.height = rect.height * dpr;
+      ctx.scale(dpr, dpr);
+    }
+    window.addEventListener('resize', resizeCanvas);
+    resizeCanvas();
+
+    // Crear partículas de energía bajo el puente
+    for (let i = 0; i < 35; i++) {
+      particleList.push({
+        x: Math.random() * 800,
+        y: Math.random() * 600,
+        r: Math.random() * 2.5 + 1,
+        speedY: Math.random() * 0.6 + 0.2,
+        alpha: Math.random() * 0.7 + 0.3
+      });
+    }
+
+    function renderGame() {
+      const lvl = LEVELS[currentLevelIndex];
+      const rect = canvas.parentElement.getBoundingClientRect();
+      const width = rect.width;
+      const height = rect.height;
+
+      ctx.clearRect(0, 0, width, height);
+
+      // 1. Fondo de Cielo Cósmico con Degradado
+      const bgGrad = ctx.createLinearGradient(0, 0, 0, height);
+      bgGrad.addColorStop(0, '#090d16');
+      bgGrad.addColorStop(0.6, '#0f172a');
+      bgGrad.addColorStop(1, '#1e1b4b');
+      ctx.fillStyle = bgGrad;
+      ctx.fillRect(0, 0, width, height);
+
+      // 2. Partículas Flotantes de Energía
+      particleList.forEach(p => {
+        p.y -= p.speedY;
+        if (p.y < 0) p.y = height;
+        ctx.beginPath();
+        ctx.arc(p.x % width, p.y, p.r, 0, Math.PI * 2);
+        ctx.fillStyle = `rgba(56, 189, 248, ${p.alpha})`;
+        ctx.fill();
+      });
+
+      // 3. Renderizar Tablero / Grid del Puente
+      const rows = lvl.gridSize.rows;
+      const cols = lvl.gridSize.cols;
+      
+      const padding = 40;
+      const availableW = width - padding * 2;
+      const availableH = height - padding * 2;
+      const tileSize = Math.min(availableW / cols, availableH / rows);
+      
+      const offsetX = (width - cols * tileSize) / 2;
+      const offsetY = (height - rows * tileSize) / 2;
+
+      // Dibujar Río / Cascada de Energía debajo
+      ctx.fillStyle = 'rgba(14, 165, 233, 0.08)';
+      ctx.fillRect(offsetX - 10, offsetY - 10, cols * tileSize + 20, rows * tileSize + 20);
+
+      for (let r = 0; r < rows; r++) {
+        for (let c = 0; c < cols; c++) {
+          const x = offsetX + c * tileSize;
+          const y = offsetY + r * tileSize;
+          const cellType = lvl.grid[r][c];
+
+          if (cellType === 1 || cellType === 'K' || cellType === 'D' || cellType === 'G') {
+            // Casilla de puente sólida (Efecto 3D / Biselado)
+            ctx.fillStyle = '#1e293b';
+            ctx.beginPath();
+            ctx.roundRect(x + 2, y + 6, tileSize - 4, tileSize - 4, 12);
+            ctx.fill();
+
+            // Superficie superior
+            const tileGrad = ctx.createLinearGradient(x, y, x + tileSize, y + tileSize);
+            tileGrad.addColorStop(0, '#334155');
+            tileGrad.addColorStop(1, '#1e293b');
+            ctx.fillStyle = tileGrad;
+            ctx.beginPath();
+            ctx.roundRect(x + 2, y + 2, tileSize - 4, tileSize - 4, 10);
+            ctx.fill();
+            
+            ctx.strokeStyle = '#475569';
+            ctx.lineWidth = 1.5;
+            ctx.stroke();
+          } else {
+            // Vacío / Hueco del puente con brillo sutil
+            ctx.strokeStyle = 'rgba(56, 189, 248, 0.15)';
+            ctx.lineWidth = 1;
+            ctx.setLineDash([4, 4]);
+            ctx.strokeRect(x + 6, y + 6, tileSize - 12, tileSize - 12);
+            ctx.setLineDash([]);
+          }
+
+          // Dibujar Meta 🏁
+          if ((lvl.goal && lvl.goal.r === r && lvl.goal.c === c) || cellType === 'G') {
+            ctx.fillStyle = 'rgba(16, 185, 129, 0.25)';
+            ctx.beginPath();
+            ctx.arc(x + tileSize / 2, y + tileSize / 2, tileSize * 0.38, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.font = `${tileSize * 0.45}px sans-serif`;
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText('🏁', x + tileSize / 2, y + tileSize / 2);
+          }
+
+          // Dibujar Llave Dorada 🔑 (si el nivel la incluye y no se ha recogido)
+          if (lvl.key && lvl.key.r === r && lvl.key.c === c && !robotState.hasKey) {
+            const time = Date.now() * 0.003;
+            const bounce = Math.sin(time) * 4;
+            ctx.font = `${tileSize * 0.42}px sans-serif`;
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText('🔑', x + tileSize / 2, y + tileSize / 2 + bounce);
+          }
+
+          // Dibujar Puerta Láser 🚪 (si existe)
+          if (lvl.door && lvl.door.r === r && lvl.door.c === c) {
+            if (!robotState.doorOpen) {
+              // Puerta cerrada con rayo rojo
+              ctx.fillStyle = 'rgba(244, 63, 94, 0.3)';
+              ctx.fillRect(x + 4, y + 4, tileSize - 8, tileSize - 8);
+              ctx.font = `${tileSize * 0.45}px sans-serif`;
+              ctx.textAlign = 'center';
+              ctx.textBaseline = 'middle';
+              ctx.fillText('🚪', x + tileSize / 2, y + tileSize / 2);
+            } else {
+              // Puerta desbloqueada verde
+              ctx.fillStyle = 'rgba(52, 211, 153, 0.3)';
+              ctx.fillRect(x + 4, y + 4, tileSize - 8, tileSize - 8);
+              ctx.font = `${tileSize * 0.35}px sans-serif`;
+              ctx.textAlign = 'center';
+              ctx.textBaseline = 'middle';
+              ctx.fillText('🔓', x + tileSize / 2, y + tileSize / 2);
+            }
+          }
+        }
+      }
+
+      // 4. Renderizar Robot Boti 🤖 con Luces Direccionales y Animación
+      const rx = offsetX + robotState.c * tileSize + tileSize / 2;
+      const ry = offsetY + robotState.r * tileSize + tileSize / 2;
+
+      ctx.save();
+      ctx.translate(rx, ry);
+
+      // Si cayó al vacío, animación cómica de encogimiento
+      if (robotState.isFalling) {
+        ctx.scale(0.3, 0.3);
+        ctx.rotate(Date.now() * 0.01);
+      }
+
+      // Dibujar Haz de Luz Direccional (Headlight beam) según su orientación
+      // 0: Arriba (-90°), 1: Derecha (0°), 2: Abajo (90°), 3: Izquierda (180°)
+      const angles = [-Math.PI / 2, 0, Math.PI / 2, Math.PI];
+      const dirAngle = angles[robotState.dir];
+
+      ctx.save();
+      ctx.rotate(dirAngle);
+      const beamGrad = ctx.createRadialGradient(0, 0, 5, 40, 0, tileSize * 0.9);
+      beamGrad.addColorStop(0, 'rgba(56, 189, 248, 0.6)');
+      beamGrad.addColorStop(1, 'rgba(56, 189, 248, 0)');
+      ctx.fillStyle = beamGrad;
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.arc(0, 0, tileSize * 0.9, -Math.PI / 6, Math.PI / 6);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+
+      // Sombra dinámica bajo el robot
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.4)';
+      ctx.beginPath();
+      ctx.ellipse(0, tileSize * 0.28, tileSize * 0.28, tileSize * 0.14, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Cuerpo del Robot (SVG Dibujado en Canvas)
+      const robotRadius = tileSize * 0.32;
+      
+      // Antena
+      ctx.strokeStyle = '#38bdf8';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(0, -robotRadius);
+      ctx.lineTo(0, -robotRadius - 8);
+      ctx.stroke();
+
+      ctx.fillStyle = '#eab308'; // Esfera brillante en la punta
+      ctx.beginPath();
+      ctx.arc(0, -robotRadius - 10, 4, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Cabeza / Cuerpo Principal
+      const bodyGrad = ctx.createLinearGradient(-robotRadius, -robotRadius, robotRadius, robotRadius);
+      bodyGrad.addColorStop(0, '#38bdf8');
+      bodyGrad.addColorStop(1, '#0284c7');
+      ctx.fillStyle = bodyGrad;
+      ctx.beginPath();
+      ctx.roundRect(-robotRadius, -robotRadius, robotRadius * 2, robotRadius * 2, 14);
+      ctx.fill();
+      ctx.strokeStyle = '#e0f2fe';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+
+      // Visor de los ojos
+      ctx.fillStyle = '#0f172a';
+      ctx.beginPath();
+      ctx.roundRect(-robotRadius * 0.7, -robotRadius * 0.5, robotRadius * 1.4, robotRadius * 0.65, 8);
+      ctx.fill();
+
+      // Ojos LED expresivos (parpadeo sutil)
+      const isBlinking = Math.sin(Date.now() * 0.005) > 0.97;
+      ctx.fillStyle = isBlinking ? '#0284c7' : '#38bdf8';
+      
+      // Ojo Izquierdo
+      ctx.beginPath();
+      ctx.arc(-robotRadius * 0.35, -robotRadius * 0.18, isBlinking ? 1 : 4.5, 0, Math.PI * 2);
+      ctx.fill();
+      // Ojo Derecho
+      ctx.beginPath();
+      ctx.arc(robotRadius * 0.35, -robotRadius * 0.18, isBlinking ? 1 : 4.5, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Flecha indicadora de dirección frontal dentro del pecho
+      ctx.save();
+      ctx.rotate(dirAngle);
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.moveTo(8, 0);
+      ctx.lineTo(-2, -5);
+      ctx.lineTo(-2, 5);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+
+      ctx.restore();
+
+      // Continuar loop de animación
+      animationFrameId = requestAnimationFrame(renderGame);
+    }
+
+    /* ==========================================================================
+       7. INTERFAZ DE USUARIO Y CONTROL DE BLOQUES DE PROGRAMACIÓN
+       ========================================================================== */
+    function initUI() {
+      renderLevelButtons();
+      loadLevel(0);
+
+      // Botones de agregar comandos
+      document.getElementById('btn-add-move').addEventListener('click', () => addCommand('MOVE'));
+      document.getElementById('btn-add-jump').addEventListener('click', () => addCommand('JUMP'));
+      document.getElementById('btn-add-turn').addEventListener('click', () => addCommand('TURN'));
+
+      // Botones de control de programa
+      document.getElementById('btn-remove-last').addEventListener('click', removeLastCommand);
+      document.getElementById('btn-clear-all').addEventListener('click', clearProgram);
+
+      // Botón Ejecutar e Reiniciar
+      document.getElementById('btn-run').addEventListener('click', runProgram);
+      document.getElementById('btn-reset').addEventListener('click', resetRobotState);
+
+      // Botón Escuchar Guía
+      document.getElementById('btn-speak-instructions').addEventListener('click', () => {
+        const lvl = LEVELS[currentLevelIndex];
+        speaker.speak(`${lvl.title}. ${lvl.desc}`);
+      });
+
+      // Overlay botones
+      document.getElementById('btn-overlay-retry').addEventListener('click', () => {
+        hideOverlay();
+        resetRobotState();
+      });
+      document.getElementById('btn-overlay-next').addEventListener('click', () => {
+        hideOverlay();
+        if (currentLevelIndex < LEVELS.length - 1) {
+          loadLevel(currentLevelIndex + 1);
+        } else {
+          loadLevel(0);
+        }
+      });
+
+      // Toggle Audio / Voz
+      const btnVoice = document.getElementById('btn-voice-toggle');
+      const voiceIcon = document.getElementById('voice-icon');
+      btnVoice.addEventListener('click', () => {
+        speaker.enabled = !speaker.enabled;
+        voiceIcon.textContent = speaker.enabled ? '🗣️' : '🔇';
+        if (speaker.enabled) speaker.speak("Voz narradora activada");
+      });
+
+      const btnAudio = document.getElementById('btn-audio-toggle');
+      const audioIcon = document.getElementById('audio-icon');
+      btnAudio.addEventListener('click', () => {
+        sounds.enabled = !sounds.enabled;
+        audioIcon.textContent = sounds.enabled ? '🔊' : '🔇';
+        if (sounds.enabled) sounds.playTap();
+      });
+    }
+
+    // Dibujar botones del selector de niveles
+    function renderLevelButtons() {
+      levelsContainer.innerHTML = '';
+      const template = document.getElementById('level-btn-template');
+
+      LEVELS.forEach((lvl, idx) => {
+        const clone = template.content.cloneNode(true);
+        const btn = clone.querySelector('.level-select-btn');
+        btn.querySelector('.lvl-num').textContent = `Nivel ${lvl.id}`;
+        
+        if (completedLevels[lvl.id]) {
+          btn.querySelector('.lvl-stars').textContent = '⭐';
+        }
+
+        btn.dataset.level = idx;
+        btn.addEventListener('click', () => {
+          if (isRunning) return;
+          sounds.playTap();
+          loadLevel(idx);
+        });
+
+        levelsContainer.appendChild(clone);
+      });
+    }
+
+    function updateLevelButtonsHighlight() {
+      const btns = levelsContainer.querySelectorAll('.level-select-btn');
+      btns.forEach((btn, idx) => {
+        if (idx === currentLevelIndex) {
+          btn.className = "level-select-btn px-3 py-1.5 rounded-xl text-xs font-bold transition flex items-center gap-1.5 whitespace-nowrap btn-3d bg-indigo-600 text-white shadow-indigo-950 border border-indigo-400";
+        } else {
+          btn.className = "level-select-btn px-3 py-1.5 rounded-xl text-xs font-bold transition flex items-center gap-1.5 whitespace-nowrap btn-3d bg-slate-800 text-slate-300 hover:bg-slate-700 shadow-slate-950 border border-slate-700";
+        }
+      });
+    }
+
+    // Cargar un nivel específico
+    function loadLevel(index) {
+      currentLevelIndex = index;
+      const lvl = LEVELS[currentLevelIndex];
+
+      levelBadge.textContent = `Nivel ${lvl.id}`;
+      levelTitle.textContent = lvl.title.split(': ')[1] || lvl.title;
+
+      updateLevelButtonsHighlight();
+      clearProgram();
+      resetRobotState();
+
+      // Locución automática de las instrucciones del nivel
+      speaker.speak(`¡Bienvenido al ${lvl.title}! ${lvl.desc}`);
+    }
+
+    // Reiniciar posición de Boti al estado inicial del nivel
+    function resetRobotState() {
+      const lvl = LEVELS[currentLevelIndex];
+      robotState = {
+        r: lvl.start.r,
+        c: lvl.start.c,
+        dir: lvl.start.dir,
+        hasKey: false,
+        doorOpen: false,
+        isFalling: false,
+        activeStepIndex: -1
+      };
+      isRunning = false;
+      renderProgramSequence();
+      hideOverlay();
+    }
+
+    // Agregar comando a la lista de secuencias
+    function addCommand(cmd) {
+      if (isRunning) return;
+      const lvl = LEVELS[currentLevelIndex];
+      
+      // Permitir bloques hasta un límite razonable (ej. 10 máximo)
+      if (program.length >= 10) {
+        speaker.speak("¡Tu programa ya tiene muchos bloques!");
+        return;
+      }
+
+      program.push(cmd);
+      sounds.playTap();
+      renderProgramSequence();
+    }
+
+    function removeLastCommand() {
+      if (isRunning || program.length === 0) return;
+      program.pop();
+      sounds.playTap();
+      renderProgramSequence();
+    }
+
+    function clearProgram() {
+      if (isRunning) return;
+      program = [];
+      sounds.playTap();
+      renderProgramSequence();
+    }
+
+    // Renderizar HTML de la lista de comandos ("Tu Programa")
+    function renderProgramSequence() {
+      const lvl = LEVELS[currentLevelIndex];
+      moveCounter.textContent = `${program.length} / ${lvl.targetMoves} bloques`;
+
+      if (program.length === 0) {
+        programSeqEl.innerHTML = '';
+        programSeqEl.appendChild(emptyProgramMsg);
+        return;
+      }
+
+      programSeqEl.innerHTML = '';
+      program.forEach((cmd, idx) => {
+        const item = document.createElement('div');
+        let icon = '➡️';
+        let label = 'Avanzar (1 paso)';
+        let colorClass = 'border-sky-500/40 bg-sky-950/40 text-sky-200';
+
+        if (cmd === 'JUMP') {
+          icon = '⬆️';
+          label = 'Saltar (2 pasos)';
+          colorClass = 'border-emerald-500/40 bg-emerald-950/40 text-emerald-200';
+        } else if (cmd === 'TURN') {
+          icon = '↩️';
+          label = 'Girar Derecha';
+          colorClass = 'border-amber-500/40 bg-amber-950/40 text-amber-200';
+        }
+
+        const isActive = robotState.activeStepIndex === idx;
+
+        item.className = `flex items-center justify-between p-2.5 rounded-xl border text-xs font-bold transition ${colorClass} ${isActive ? 'step-active' : ''}`;
+        item.innerHTML = `
+          <div class="flex items-center gap-2">
+            <span class="w-5 h-5 rounded-full bg-slate-800 text-slate-300 flex items-center justify-center text-[10px]">${idx + 1}</span>
+            <span class="text-base">${icon}</span>
+            <span>${label}</span>
+          </div>
+          <button class="btn-delete-step text-slate-400 hover:text-rose-400 text-sm px-1.5" data-idx="${idx}">✕</button>
+        `;
+
+        item.querySelector('.btn-delete-step').addEventListener('click', (e) => {
+          e.stopPropagation();
+          if (isRunning) return;
+          program.splice(idx, 1);
+          sounds.playTap();
+          renderProgramSequence();
+        });
+
+        programSeqEl.appendChild(item);
+      });
+    }
+
+    /* ==========================================================================
+       8. MOTOR DE EJECUCIÓN PASO A PASO DEL PROGRAMA
+       ========================================================================== */
+    async function runProgram() {
+      if (isRunning) return;
+      if (program.length === 0) {
+        speaker.speak("Agrega bloques para programar a Boti.");
+        return;
+      }
+
+      resetRobotState();
+      isRunning = true;
+      speaker.speak("¡Allá vamos!");
+
+      const lvl = LEVELS[currentLevelIndex];
+
+      // Vectores de dirección: 0: Arriba, 1: Derecha, 2: Abajo, 3: Izquierda
+      const dr = [-1, 0, 1, 0];
+      const dc = [0, 1, 0, -1];
+
+      for (let i = 0; i < program.length; i++) {
+        if (!isRunning) break;
+
+        robotState.activeStepIndex = i;
+        renderProgramSequence();
+
+        const cmd = program[i];
+
+        if (cmd === 'MOVE') {
+          sounds.playStep();
+          robotState.r += dr[robotState.dir];
+          robotState.c += dc[robotState.dir];
+          await sleep(650);
+        } else if (cmd === 'JUMP') {
+          sounds.playJump();
+          // Saltar avanza 2 casillas en la dirección actual
+          robotState.r += dr[robotState.dir] * 2;
+          robotState.c += dc[robotState.dir] * 2;
+          await sleep(750);
+        } else if (cmd === 'TURN') {
+          sounds.playTurn();
+          robotState.dir = (robotState.dir + 1) % 4; // 90° derecha
+          await sleep(550);
+        }
+
+        // Verificar interacciones en la casilla actual:
+        
+        // A) ¿Recogió la Llave 🔑?
+        if (lvl.key && robotState.r === lvl.key.r && robotState.c === lvl.key.c && !robotState.hasKey) {
+          robotState.hasKey = true;
+          sounds.playKey();
+          speaker.speak("¡Conseguiste la llave!");
+        }
+
+        // B) ¿Desbloqueó la Puerta 🚪?
+        if (lvl.door && robotState.r === lvl.door.r && robotState.c === lvl.door.c && robotState.hasKey && !robotState.doorOpen) {
+          robotState.doorOpen = true;
+          sounds.playDoor();
+          speaker.speak("¡Puerta desbloqueada!");
+        }
+
+        // C) ¿Chocó contra puerta cerrada o fuera de límites / hueco del puente?
+        const isOutOfBounds = robotState.r < 0 || robotState.r >= lvl.gridSize.rows ||
+                              robotState.c < 0 || robotState.c >= lvl.gridSize.cols;
+        
+        let cellType = 0;
+        if (!isOutOfBounds) {
+          cellType = lvl.grid[robotState.r][robotState.c];
+        }
+
+        // Si intenta pisar una puerta cerrada sin llave
+        const hitLockedDoor = lvl.door && robotState.r === lvl.door.r && robotState.c === lvl.door.c && !robotState.doorOpen;
+
+        if (isOutOfBounds || cellType === 0 || hitLockedDoor) {
+          // Boti cae o choca
+          robotState.isFalling = true;
+          sounds.playFail();
+          speaker.speak("¡Ups! Casi llegamos. Revisa tus pasos e inténtalo de nuevo.");
+          showOverlay(false, "¡Ups, caímos!", "Boti no pudo cruzar. Revisa los bloques e inténtalo otra vez.");
+          isRunning = false;
+          return;
+        }
+
+        // D) ¿Llegó a la Meta 🏁?
+        const reachedGoal = (lvl.goal && robotState.r === lvl.goal.r && robotState.c === lvl.goal.c);
+        if (reachedGoal) {
+          // ¡VICTORIA!
+          sounds.playVictory();
+          triggerConfetti();
+          
+          completedLevels[lvl.id] = true;
+          localStorage.setItem('puente_robots_stars', JSON.stringify(completedLevels));
+          renderLevelButtons();
+          updateLevelButtonsHighlight();
+
+          speaker.speak("¡Lo lograste! ¡Eres un gran programador!");
+          showOverlay(true, "¡Excelente Trabajo!", "¡Boti llegó al otro lado del puente con éxito!");
+          isRunning = false;
+          return;
+        }
+      }
+
+      // Si terminó los movimientos sin caer ni llegar a la meta
+      robotState.activeStepIndex = -1;
+      renderProgramSequence();
+      
+      const finalGoal = (lvl.goal && robotState.r === lvl.goal.r && robotState.c === lvl.goal.c);
+      if (!finalGoal) {
+        sounds.playFail();
+        speaker.speak("Faltaron pasos para llegar a la meta. ¡Sigue intentando!");
+        showOverlay(false, "¡Faltó un poco!", "Boti se quedó en el camino. Agrega más bloques para llegar a la bandera 🏁.");
+      }
+      isRunning = false;
+    }
+
+    // Utilidades
+    function sleep(ms) {
+      return new Promise(resolve => setTimeout(resolve, ms));
+    }
+
+    function showOverlay(isWin, title, desc) {
+      overlayIcon.textContent = isWin ? '🎉' : '🤖';
+      overlayTitle.textContent = title;
+      overlayDesc.textContent = desc;
+
+      const btnNext = document.getElementById('btn-overlay-next');
+      if (isWin) {
+        btnNext.classList.remove('hidden');
+      } else {
+        btnNext.classList.add('hidden');
+      }
+
+      overlayMsg.classList.remove('opacity-0', 'pointer-events-none');
+      overlayMsg.classList.add('opacity-100');
+    }
+
+    function hideOverlay() {
+      overlayMsg.classList.add('opacity-0', 'pointer-events-none');
+      overlayMsg.classList.remove('opacity-100');
+    }
+
+    function triggerConfetti() {
+      if (typeof confetti === 'function') {
+        confetti({
+          particleCount: 80,
+          spread: 70,
+          origin: { y: 0.6 }
+        });
+      }
+    }
+
+    // Inicializar la App al cargar la página
+    window.addEventListener('load', () => {
+      initUI();
+      requestAnimationFrame(renderGame);
+    });
+
+  </script>
+</body>
+</html>
